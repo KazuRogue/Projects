@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Asterbloom" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#1a1024" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>Asterbloom</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="css/game.css" />
+</head>
+<body>
+  <div id="stage">
+    <canvas id="view" aria-hidden="true"></canvas>
+    <div id="hud" class="hud hidden" aria-live="polite">
+      <div class="hud-top">
+        <div class="place-card">
+          <div id="place-name">Hearthmere</div>
+          <div id="place-sub">Dusk of the First Lantern</div>
+          <div class="hud-vitals">
+            <div class="bar hp"><span id="hud-hp"></span></div>
+            <div class="bar fo"><span id="hud-fo"></span></div>
+          </div>
+        </div>
+        <button type="button" id="btn-menu" class="icon-btn" aria-label="Open menu">Menu</button>
+      </div>
+      <div class="hud-bottom">
+        <div id="stick-zone" class="stick-zone" aria-label="Move">
+          <div id="stick-base" class="stick-base">
+            <div id="stick-knob" class="stick-knob"></div>
+          </div>
+        </div>
+        <div class="action-cluster">
+          <button type="button" id="btn-interact" class="action-btn" aria-label="Interact">Talk</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="title" class="overlay title-screen">
+      <div class="title-veil"></div>
+      <div class="title-copy">
+        <p class="eyebrow">A painted lantern RPG</p>
+        <h1>Asterbloom</h1>
+        <p class="tagline">When the valley’s lanterns dim, one warden walks into the Long Night.</p>
+        <div class="title-actions">
+          <button type="button" id="btn-new" class="gold-btn">New Journey</button>
+          <button type="button" id="btn-continue" class="ghost-btn" disabled>Continue</button>
+        </div>
+        <p class="title-hint">Best in Safari · Add to Home Screen for a full-screen lantern</p>
+      </div>
+    </div>
+
+    <div id="dialogue" class="overlay dialogue hidden">
+      <div class="dlg-card">
+        <canvas id="dlg-portrait" width="168" height="168"></canvas>
+        <div class="dlg-body">
+          <div id="dlg-name" class="dlg-name">Mira</div>
+          <p id="dlg-text"></p>
+          <div id="dlg-choices" class="dlg-choices"></div>
+          <button type="button" id="dlg-next" class="tiny-btn">Continue</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="combat" class="overlay combat hidden">
+      <div class="combat-top">
+        <div id="enemy-plate" class="combat-plate"></div>
+      </div>
+      <div class="combat-mid">
+        <div id="combat-banner" class="combat-banner hidden"></div>
+      </div>
+      <div class="combat-bottom">
+        <div id="party-plate" class="combat-plate party"></div>
+        <div id="combat-commands" class="cmd-grid"></div>
+        <div id="combat-sub" class="cmd-sub hidden"></div>
+      </div>
+    </div>
+
+    <div id="menu" class="overlay menu hidden">
+      <div class="menu-shell">
+        <header class="menu-head">
+          <h2>Lantern Book</h2>
+          <button type="button" id="btn-close-menu" class="icon-btn" aria-label="Close menu">Close</button>
+        </header>
+        <nav class="menu-tabs" id="menu-tabs">
+          <button type="button" data-tab="status" class="tab on">Status</button>
+          <button type="button" data-tab="gear" class="tab">Gear</button>
+          <button type="button" data-tab="items" class="tab">Items</button>
+          <button type="button" data-tab="arts" class="tab">Arts</button>
+          <button type="button" data-tab="journal" class="tab">Journal</button>
+          <button type="button" data-tab="save" class="tab">Save</button>
+        </nav>
+        <div id="menu-body" class="menu-body"></div>
+      </div>
+    </div>
+
+    <div id="shop" class="overlay menu hidden">
+      <div class="menu-shell">
+        <header class="menu-head">
+          <h2 id="shop-title">Rowan’s Forge</h2>
+          <button type="button" id="btn-close-shop" class="icon-btn">Leave</button>
+        </header>
+        <p class="shop-gold">Petals: <span id="shop-gold">0</span></p>
+        <div id="shop-body" class="menu-body"></div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+    <div id="levelup" class="overlay levelup hidden">
+      <div class="level-card">
+        <p class="eyebrow">The lantern brightens</p>
+        <h2 id="level-title">Level 2</h2>
+        <p id="level-body"></p>
+        <button type="button" id="level-ok" class="gold-btn">Onward</button>
+      </div>
+    </div>
+    <div id="ending" class="overlay ending hidden">
+      <div class="ending-card">
+        <p class="eyebrow">Dawn over Hearthmere</p>
+        <h2>The Valley Keeps Its Light</h2>
+        <p id="ending-text"></p>
+        <button type="button" id="ending-title" class="gold-btn">Return to Title</button>
+      </div>
+    </div>
+    <div id="gameover" class="overlay ending hidden">
+      <div class="ending-card">
+        <p class="eyebrow">The lantern gutters</p>
+        <h2>The Night Closes In</h2>
+        <p>Kaia’s light falters. The valley is not finished with her yet.</p>
+        <button type="button" id="retry-btn" class="gold-btn">Rise Again</button>
+        <button type="button" id="giveup-btn" class="ghost-btn">Title</button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
