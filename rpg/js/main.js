@@ -1,6 +1,6 @@
 import { SAVE_KEY, ITEMS, ARTS, ENEMIES, AREAS, xpFor, baseStats } from "./data.js";
 import { AudioBus } from "./audio.js";
-import { resizeCanvas, drawWorld, drawActor, drawPortrait, drawCombatScene, drawTitleArt, drawEndingArt, loadArt, drawCache, drawMarshPath, marshWalkable, sceneMap, toScreen, toWorld } from "./art.js";
+import { resizeCanvas, drawWorld, drawActor, drawPortrait, drawCombatScene, drawTitleArt, drawEndingArt, loadArt, drawCache, drawMarshPath, marshWalkable, sceneMap, toScreen, toWorld, presentLight, lanternNear } from "./art.js";
 
 const canvas = document.getElementById("view");
 const audio = new AudioBus();
@@ -465,6 +465,9 @@ function startBattle(list, boss) {
     flashEnemy: null,
     flashHero: null,
     fx: null,
+    beat: null,
+    pulse: 0,
+    shake: 0,
     sable: state.flags.sableJoined,
     sableHp: 90 + state.level * 8,
     sableMax: 90 + state.level * 8,
@@ -544,6 +547,13 @@ function dmg(atk, def, power) {
   return Math.max(1, Math.round((atk * power - def * 0.45) * (0.9 + Math.random() * 0.2)));
 }
 
+function cueBattle(b, spec) {
+  b.beat = { t: 0, dur: spec.dur || 0.92, ...spec };
+  b.pulse = 1;
+  b.shake = spec.shake || 0;
+  b.fx = spec.color || null;
+}
+
 function heroArt(id) {
   const art = ARTS[id];
   const b = state.battle;
@@ -553,10 +563,12 @@ function heroArt(id) {
   if (art.kind === "ward") {
     b.ward = 1;
     b.log = "Ward Light folds around Kaia.";
+    cueBattle(b, { who: "kaia", target: "kaia", kind: "ward", art: id, color: "rgba(170,230,220,.9)", shake: 1.2 });
     audio.sfx("ward");
   } else if (art.kind === "heal") {
     state.hp = Math.min(st.maxHp, state.hp + art.power + state.level * 2);
     b.log = "Hearth Mend steadies her breath.";
+    cueBattle(b, { who: "kaia", target: "kaia", kind: "heal", art: id, color: "rgba(255,214,150,.9)", shake: 0.8 });
     audio.sfx("heal");
   } else {
     const target = livingEnemies()[0];
@@ -568,8 +580,17 @@ function heroArt(id) {
       total += d;
     }
     b.flashEnemy = target.uid;
-    b.fx = "rgba(255,210,120,.8)";
-    b.pops = [{ text: String(total), x: view.w * 0.5, y: view.h * 0.34, life: 1, color: "#ffe7b0" }];
+    const color = id === "nova" ? "rgba(255, 214, 140, .95)" : id === "burst" || id === "petal" ? "rgba(255, 176, 196, .95)" : "rgba(255,210,120,.92)";
+    cueBattle(b, {
+      who: "kaia",
+      target: target.uid,
+      kind: art.kind,
+      art: id,
+      color,
+      shake: id === "nova" ? 7 : id === "strike" ? 3.4 : 4.6,
+      dur: id === "nova" ? 0.96 : 0.86,
+    });
+    b.pops = [{ text: String(total), x: view.w * 0.72, y: view.h * 0.30, life: 1, color: "#ffe7b0" }];
     b.log = `${art.name} hits ${target.name} for ${total}.`;
     audio.sfx("hit");
   }
@@ -585,7 +606,7 @@ function afterHero() {
     if (checkBattleEnd()) return;
     if (b.sable && b.sableHp > 0) sableTurn();
     else enemyTurn();
-  }, 420);
+  }, 940);
 }
 
 function sableTurn() {
@@ -596,11 +617,13 @@ function sableTurn() {
   if (state.hp < stats().maxHp * 0.45) {
     b.partyWard = 1;
     b.log = "Sable draws a hush veil over you both.";
+    cueBattle(b, { who: "sable", target: "sable", kind: "partyward", art: "sableward", color: "rgba(170,230,220,.9)", shake: 1 });
   } else {
     const d = dmg(12 + state.level * 2, target.def, 1.35);
     target.hp -= d;
     b.flashEnemy = target.uid;
-    b.pops = [{ text: String(d), x: view.w * 0.52, y: view.h * 0.34, life: 1, color: "#c9f3ee" }];
+    cueBattle(b, { who: "sable", target: target.uid, kind: "sable", art: "sablecut", color: "rgba(170, 236, 226, .95)", shake: 3.2 });
+    b.pops = [{ text: String(d), x: view.w * 0.72, y: view.h * 0.30, life: 1, color: "#c9f3ee" }];
     b.log = `Sable’s Nightthread hits for ${d}.`;
     audio.sfx("hit");
   }
@@ -609,7 +632,7 @@ function sableTurn() {
     if (!state.battle || state.battle !== b) return;
     if (checkBattleEnd()) return;
     enemyTurn();
-  }, 420);
+  }, 940);
 }
 
 function enemyTurn() {
@@ -625,11 +648,13 @@ function enemyTurn() {
       b.sableHp -= d;
       b.flashHero = "sable";
       b.log = `${e.name} strikes Sable for ${d}.`;
+      cueBattle(b, { who: e.uid, target: "sable", kind: "enemy", art: "enemy", color: "rgba(255,130,130,.92)", shake: e.boss ? 6 : 3.6 });
     } else {
       state.hp -= d;
       b.flashHero = "kaia";
-      b.pops = [{ text: String(d), x: view.w * 0.38, y: view.h * 0.52, life: 1, color: "#f0a0b0" }];
+      b.pops = [{ text: String(d), x: view.w * 0.32, y: view.h * 0.42, life: 1, color: "#f0a0b0" }];
       b.log = `${e.name} strikes Kaia for ${d}.`;
+      cueBattle(b, { who: e.uid, target: "kaia", kind: "enemy", art: "enemy", color: "rgba(255,130,130,.92)", shake: e.boss ? 6.4 : 3.8 });
       if (e.hex && Math.random() < 0.35) b.heroHex = 2;
     }
     audio.sfx("hit");
@@ -650,10 +675,9 @@ function enemyTurn() {
   b.turn = "hero";
   b.flashEnemy = null;
   b.flashHero = null;
-  b.fx = null;
   setTimeout(() => {
     if (state.battle === b && state.scene === "combat") renderCombat();
-  }, 280);
+  }, 940);
 }
 
 function checkBattleEnd() {
@@ -842,8 +866,22 @@ function actorHeight(worldY, base) {
   return base * depth * (sceneMap(view, area()).s / 0.72);
 }
 
+function heroMoving() {
+  const stick = Math.hypot(keys.stickX, keys.stickY) > 0.12;
+  return stick || keys.left || keys.right || keys.up || keys.down || !!state.moveTarget;
+}
+
+function actorLight(map, x, y, hero) {
+  const near = lanternNear(map, state.area, x, y);
+  const held = { x: hero.x + 18 * state.face, y: hero.y - 28, radius: 150, strength: 0.95 };
+  if (!near || near.dist > 170) return held;
+  const lantern = { x: near.x, y: near.y, radius: 150, strength: 0.7 };
+  return near.dist < Math.hypot(held.x - x, held.y - y) ? lantern : held;
+}
+
 function drawExplore() {
   const ctx = view.ctx;
+  const mood = area().mood;
   const map = drawWorld(ctx, area(), view, time, state.flags);
   const place = (x, y) => toScreen(map, x, y);
   for (const ex of exits()) {
@@ -855,44 +893,54 @@ function drawExplore() {
     drawCache(ctx, p.x, p.y, time);
   }
   const hero = place(state.px, state.py);
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  const lg = ctx.createRadialGradient(hero.x, hero.y - 28, 4, hero.x, hero.y - 10, 70);
-  lg.addColorStop(0, "rgba(255,210,130,.28)");
-  lg.addColorStop(1, "rgba(255,210,130,0)");
-  ctx.fillStyle = lg;
-  ctx.beginPath();
-  ctx.arc(hero.x, hero.y - 16, 70, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
   if (state.area === "marsh") drawMarshPath(ctx, map, time);
+
+  const moving = heroMoving();
+  const wet = state.area === "marsh";
   const drawList = [
     ...worldFoes().map((e) => ({ y: e.y, draw: () => {
       const p = place(e.x, e.y);
-      drawActor(ctx, ENEMIES[e.kind].art, p.x, p.y, actorHeight(e.y, e.boss ? 178 : 112), time, -1, false);
+      drawActor(ctx, ENEMIES[e.kind].art, p.x, p.y, actorHeight(e.y, e.boss ? 190 : 124), time, -1, false, {
+        mood, light: actorLight(map, p.x, p.y, hero), wet, phase: e.x,
+      });
     } })),
     ...worldNpcs().map((n) => ({ y: n.y, draw: () => {
       const p = place(n.x, n.y);
-      drawActor(ctx, n.kind, p.x, p.y, actorHeight(n.y, 146), time, 1, false);
+      const tall = n.kind === "child" ? 118 : n.kind === "pell" ? 138 : 160;
+      drawActor(ctx, n.kind, p.x, p.y, actorHeight(n.y, tall), time, 1, false, {
+        mood, light: actorLight(map, p.x, p.y, hero), wet, phase: n.x,
+      });
     } })),
-    { y: state.py, draw: () => drawActor(ctx, "kaia", hero.x, hero.y, actorHeight(state.py, 156), time, state.face, false) },
+    { y: state.py, draw: () => drawActor(ctx, "kaia", hero.x, hero.y, actorHeight(state.py, 172), time, state.face, false, {
+      mood,
+      light: { x: hero.x + 22 * state.face, y: hero.y - 34, radius: 140, strength: 1 },
+      wet,
+      moving,
+      lantern: true,
+      phase: 0.4,
+    }) },
   ];
   if (state.flags.sableJoined && state.scene === "explore") {
     drawList.push({ y: state.py + 8, draw: () => {
       const p = place(state.px - 28 * state.face, state.py + 12);
-      drawActor(ctx, "sable", p.x, p.y, actorHeight(state.py, 142), time, state.face, false);
+      drawActor(ctx, "sable", p.x, p.y, actorHeight(state.py, 156), time, state.face, false, {
+        mood, light: actorLight(map, p.x, p.y, hero), wet, moving, phase: 1.6,
+      });
     } });
   }
   drawList.sort((a, b) => a.y - b.y).forEach((d) => d.draw());
+  presentLight(ctx, view, mood, time, 0.36 + (moving ? 0.12 : 0), 1);
 }
 
 function glowExit(ctx, x, y) {
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  ctx.fillStyle = "rgba(255,214,140,.35)";
+  const g = ctx.createRadialGradient(x, y, 1, x, y, 22);
+  g.addColorStop(0, "rgba(255,214,140,.42)");
+  g.addColorStop(1, "rgba(255,214,140,0)");
+  ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.arc(x, y, 16 + Math.sin(time * 3) * 2, 0, Math.PI * 2);
+  ctx.ellipse(x, y, 20 + Math.sin(time * 3) * 2, 8, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -968,6 +1016,15 @@ function loop(now) {
   if (state.battle?.pops) {
     state.battle.pops.forEach((p) => { p.life -= dt * 1.6; });
     state.battle.pops = state.battle.pops.filter((p) => p.life > 0);
+  }
+  if (state.battle) {
+    const b = state.battle;
+    if (b.beat) {
+      b.beat.t += dt;
+      if (b.beat.t >= b.beat.dur) b.beat = null;
+    }
+    if (b.pulse > 0) b.pulse = Math.max(0, b.pulse - dt * 1.8);
+    if (b.shake > 0) b.shake = Math.max(0, b.shake - dt * 14);
   }
   if (state.scene === "explore") {
     const st = stats();
